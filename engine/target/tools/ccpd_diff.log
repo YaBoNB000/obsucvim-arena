@@ -1,0 +1,286 @@
+ccpd_diff_test A: shared cases differential
+  [PASS] A basics.lua seed=1 ccpd-on
+  [PASS] A basics.lua seed=42 ccpd-on
+  [PASS] A basics.lua seed=777 ccpd-on
+  [PASS] A basics.lua seed=42 ccpd-off
+  [PASS] A control.lua seed=1 ccpd-on
+  [PASS] A control.lua seed=42 ccpd-on
+  [PASS] A control.lua seed=777 ccpd-on
+  [FAIL] A control.lua seed=42 ccpd-off :: rc=0 want=0
+  [PASS] A coroutine.lua seed=1 ccpd-on
+  [PASS] A coroutine.lua seed=42 ccpd-on
+  [PASS] A coroutine.lua seed=777 ccpd-on
+  [PASS] A coroutine.lua seed=42 ccpd-off
+  [PASS] A edge.lua seed=1 ccpd-on
+  [PASS] A edge.lua seed=42 ccpd-on
+  [PASS] A edge.lua seed=777 ccpd-on
+  [PASS] A edge.lua seed=42 ccpd-off
+  [PASS] A errorpcall.lua seed=1 ccpd-on
+  [PASS] A errorpcall.lua seed=42 ccpd-on
+  [PASS] A errorpcall.lua seed=777 ccpd-on
+  [PASS] A errorpcall.lua seed=42 ccpd-off
+  [PASS] A functions.lua seed=1 ccpd-on
+  [PASS] A functions.lua seed=42 ccpd-on
+  [PASS] A functions.lua seed=777 ccpd-on
+  [PASS] A functions.lua seed=42 ccpd-off
+  [PASS] A game_loop.lua seed=1 ccpd-on
+  [PASS] A game_loop.lua seed=42 ccpd-on
+  [PASS] A game_loop.lua seed=777 ccpd-on
+  [PASS] A game_loop.lua seed=42 ccpd-off
+  [PASS] A loops.lua seed=1 ccpd-on
+  [PASS] A loops.lua seed=42 ccpd-on
+  [PASS] A loops.lua seed=777 ccpd-on
+  [FAIL] A loops.lua seed=42 ccpd-off :: rc=1 want=0
+  [PASS] A luau_compound.lua seed=1 ccpd-on
+  [PASS] A luau_compound.lua seed=42 ccpd-on
+  [PASS] A luau_compound.lua seed=777 ccpd-on
+  [PASS] A luau_compound.lua seed=42 ccpd-off
+  [PASS] A luau_continue.lua seed=1 ccpd-on
+  [PASS] A luau_continue.lua seed=42 ccpd-on
+  [PASS] A luau_continue.lua seed=777 ccpd-on
+  [PASS] A luau_continue.lua seed=42 ccpd-off
+  [PASS] A luau_escapes.lua seed=1 ccpd-on
+  [PASS] A luau_escapes.lua seed=42 ccpd-on
+  [PASS] A luau_escapes.lua seed=777 ccpd-on
+  [PASS] A luau_escapes.lua seed=42 ccpd-off
+  [PASS] A luau_idiv.lua seed=1 ccpd-on
+  [PASS] A luau_idiv.lua seed=42 ccpd-on
+  [PASS] A luau_idiv.lua seed=777 ccpd-on
+  [PASS] A luau_idiv.lua seed=42 ccpd-off
+  [PASS] A luau_interp.lua seed=1 ccpd-on
+  [PASS] A luau_interp.lua seed=42 ccpd-on
+  [PASS] A luau_interp.lua seed=777 ccpd-on
+  [PASS] A luau_interp.lua seed=42 ccpd-off
+  [PASS] A luau_isyieldable.lua seed=1 ccpd-on
+  [PASS] A luau_isyieldable.lua seed=42 ccpd-on
+  [PASS] A luau_isyieldable.lua seed=777 ccpd-on
+  [PASS] A luau_isyieldable.lua seed=42 ccpd-off
+  [PASS] A luau_iter_oracle.lua seed=1 ccpd-on
+  [PASS] A luau_iter_oracle.lua seed=42 ccpd-on
+  [PASS] A luau_iter_oracle.lua seed=777 ccpd-on
+  [FAIL] A luau_iter_oracle.lua seed=42 ccpd-off :: rc=1 want=0
+  [PASS] A luau_loops.lua seed=1 ccpd-on
+  [PASS] A luau_loops.lua seed=42 ccpd-on
+  [PASS] A luau_loops.lua seed=777 ccpd-on
+  [PASS] A luau_loops.lua seed=42 ccpd-off
+  [PASS] A luau_types.lua seed=1 ccpd-on
+  [PASS] A luau_types.lua seed=42 ccpd-on
+  [PASS] A luau_types.lua seed=777 ccpd-on
+  [PASS] A luau_types.lua seed=42 ccpd-off
+  [PASS] A luau_vm.lua seed=1 ccpd-on
+  [PASS] A luau_vm.lua seed=42 ccpd-on
+  [PASS] A luau_vm.lua seed=777 ccpd-on
+  [PASS] A luau_vm.lua seed=42 ccpd-off
+  [PASS] A metatables.lua seed=1 ccpd-on
+  [PASS] A metatables.lua seed=42 ccpd-on
+  [PASS] A metatables.lua seed=777 ccpd-on
+  [PASS] A metatables.lua seed=42 ccpd-off
+  [PASS] A multi_proto.lua seed=1 ccpd-on
+  [PASS] A multi_proto.lua seed=42 ccpd-on
+  [PASS] A multi_proto.lua seed=777 ccpd-on
+  [PASS] A multi_proto.lua seed=42 ccpd-off
+  [PASS] A multival.lua seed=1 ccpd-on
+  [PASS] A multival.lua seed=42 ccpd-on
+  [PASS] A multival.lua seed=777 ccpd-on
+  [PASS] A multival.lua seed=42 ccpd-off
+  [PASS] A numbers.lua seed=1 ccpd-on
+  [PASS] A numbers.lua seed=42 ccpd-on
+  [PASS] A numbers.lua seed=777 ccpd-on
+  [PASS] A numbers.lua seed=42 ccpd-off
+  [PASS] A real_algo.lua seed=1 ccpd-on
+  [PASS] A real_algo.lua seed=42 ccpd-on
+  [PASS] A real_algo.lua seed=777 ccpd-on
+  [PASS] A real_algo.lua seed=42 ccpd-off
+  [PASS] A real_ctrl.lua seed=1 ccpd-on
+  [PASS] A real_ctrl.lua seed=42 ccpd-on
+  [PASS] A real_ctrl.lua seed=777 ccpd-on
+  [PASS] A real_ctrl.lua seed=42 ccpd-off
+  [PASS] A real_shift.lua seed=1 ccpd-on
+  [PASS] A real_shift.lua seed=42 ccpd-on
+  [PASS] A real_shift.lua seed=777 ccpd-on
+  [PASS] A real_shift.lua seed=42 ccpd-off
+  [PASS] A real_string.lua seed=1 ccpd-on
+  [PASS] A real_string.lua seed=42 ccpd-on
+  [PASS] A real_string.lua seed=777 ccpd-on
+  [PASS] A real_string.lua seed=42 ccpd-off
+  [PASS] A stress_bigtable.lua seed=1 ccpd-on
+  [PASS] A stress_bigtable.lua seed=42 ccpd-on
+  [PASS] A stress_bigtable.lua seed=777 ccpd-on
+  [PASS] A stress_bigtable.lua seed=42 ccpd-off
+  [PASS] A stress_control.lua seed=1 ccpd-on
+  [PASS] A stress_control.lua seed=42 ccpd-on
+  [PASS] A stress_control.lua seed=777 ccpd-on
+  [FAIL] A stress_control.lua seed=42 ccpd-off :: rc=1 want=0
+  [PASS] A stress_coroutines.lua seed=1 ccpd-on
+  [PASS] A stress_coroutines.lua seed=42 ccpd-on
+  [PASS] A stress_coroutines.lua seed=777 ccpd-on
+  [PASS] A stress_coroutines.lua seed=42 ccpd-off
+  [PASS] A stress_errors.lua seed=1 ccpd-on
+  [PASS] A stress_errors.lua seed=42 ccpd-on
+  [PASS] A stress_errors.lua seed=777 ccpd-on
+  [PASS] A stress_errors.lua seed=42 ccpd-off
+  [PASS] A stress_metamethods.lua seed=1 ccpd-on
+  [PASS] A stress_metamethods.lua seed=42 ccpd-on
+  [PASS] A stress_metamethods.lua seed=777 ccpd-on
+  [PASS] A stress_metamethods.lua seed=42 ccpd-off
+  [PASS] A stress_multival.lua seed=1 ccpd-on
+  [PASS] A stress_multival.lua seed=42 ccpd-on
+  [PASS] A stress_multival.lua seed=777 ccpd-on
+  [PASS] A stress_multival.lua seed=42 ccpd-off
+  [PASS] A stress_strings.lua seed=1 ccpd-on
+  [PASS] A stress_strings.lua seed=42 ccpd-on
+  [PASS] A stress_strings.lua seed=777 ccpd-on
+  [PASS] A stress_strings.lua seed=42 ccpd-off
+  [PASS] A stress_upvalues.lua seed=1 ccpd-on
+  [PASS] A stress_upvalues.lua seed=42 ccpd-on
+  [PASS] A stress_upvalues.lua seed=777 ccpd-on
+  [PASS] A stress_upvalues.lua seed=42 ccpd-off
+  [PASS] A strings.lua seed=1 ccpd-on
+  [PASS] A strings.lua seed=42 ccpd-on
+  [PASS] A strings.lua seed=777 ccpd-on
+  [PASS] A strings.lua seed=42 ccpd-off
+  [PASS] A swap_multi.lua seed=1 ccpd-on
+  [PASS] A swap_multi.lua seed=42 ccpd-on
+  [PASS] A swap_multi.lua seed=777 ccpd-on
+  [PASS] A swap_multi.lua seed=42 ccpd-off
+  [PASS] A tables.lua seed=1 ccpd-on
+  [PASS] A tables.lua seed=42 ccpd-on
+  [PASS] A tables.lua seed=777 ccpd-on
+  [PASS] A tables.lua seed=42 ccpd-off
+  [PASS] A token_mix.lua seed=1 ccpd-on
+  [PASS] A token_mix.lua seed=42 ccpd-on
+  [PASS] A token_mix.lua seed=777 ccpd-on
+  [PASS] A token_mix.lua seed=42 ccpd-off
+ccpd_diff_test B: closure/cache focused differential
+  [PASS] B loop_created_instances seed=7 on
+  [PASS] B loop_created_instances seed=7 on+super
+  [PASS] B loop_created_instances seed=7 off
+  [PASS] B loop_created_instances seed=42 on
+  [PASS] B loop_created_instances seed=42 on+super
+  [PASS] B loop_created_instances seed=42 off
+  [PASS] B repeat_calls_one_instance seed=7 on
+  [PASS] B repeat_calls_one_instance seed=7 on+super
+  [PASS] B repeat_calls_one_instance seed=7 off
+  [PASS] B repeat_calls_one_instance seed=42 on
+  [PASS] B repeat_calls_one_instance seed=42 on+super
+  [PASS] B repeat_calls_one_instance seed=42 off
+  [PASS] B recursive_closure seed=7 on
+  [PASS] B recursive_closure seed=7 on+super
+  [PASS] B recursive_closure seed=7 off
+  [PASS] B recursive_closure seed=42 on
+  [PASS] B recursive_closure seed=42 on+super
+  [PASS] B recursive_closure seed=42 off
+  [PASS] B reentrant_via_callback seed=7 on
+  [PASS] B reentrant_via_callback seed=7 on+super
+  [PASS] B reentrant_via_callback seed=7 off
+  [PASS] B reentrant_via_callback seed=42 on
+  [PASS] B reentrant_via_callback seed=42 on+super
+  [PASS] B reentrant_via_callback seed=42 off
+  [PASS] B alternating_instances seed=7 on
+  [PASS] B alternating_instances seed=7 on+super
+  [PASS] B alternating_instances seed=7 off
+  [PASS] B alternating_instances seed=42 on
+  [PASS] B alternating_instances seed=42 on+super
+  [PASS] B alternating_instances seed=42 off
+  [PASS] B upvalue_cells seed=7 on
+  [PASS] B upvalue_cells seed=7 on+super
+  [PASS] B upvalue_cells seed=7 off
+  [PASS] B upvalue_cells seed=42 on
+  [PASS] B upvalue_cells seed=42 on+super
+  [PASS] B upvalue_cells seed=42 off
+  [PASS] B vararg_closure seed=7 on
+  [PASS] B vararg_closure seed=7 on+super
+  [PASS] B vararg_closure seed=7 off
+  [PASS] B vararg_closure seed=42 on
+  [PASS] B vararg_closure seed=42 on+super
+  [PASS] B vararg_closure seed=42 off
+  [PASS] B host_callbacks seed=7 on
+  [PASS] B host_callbacks seed=7 on+super
+  [PASS] B host_callbacks seed=7 off
+  [PASS] B host_callbacks seed=42 on
+  [PASS] B host_callbacks seed=42 on+super
+  [PASS] B host_callbacks seed=42 off
+  [PASS] B coroutine_interleave seed=7 on
+  [PASS] B coroutine_interleave seed=7 on+super
+  [PASS] B coroutine_interleave seed=7 off
+  [PASS] B coroutine_interleave seed=42 on
+  [PASS] B coroutine_interleave seed=42 on+super
+  [PASS] B coroutine_interleave seed=42 off
+  [PASS] B tail_call_deep seed=7 on
+  [PASS] B tail_call_deep seed=7 on+super
+  [PASS] B tail_call_deep seed=7 off
+  [PASS] B tail_call_deep seed=42 on
+  [PASS] B tail_call_deep seed=42 on+super
+  [PASS] B tail_call_deep seed=42 off
+  [PASS] B metamethods seed=7 on
+  [PASS] B metamethods seed=7 on+super
+  [PASS] B metamethods seed=7 off
+  [PASS] B metamethods seed=42 on
+  [PASS] B metamethods seed=42 on+super
+  [PASS] B metamethods seed=42 off
+  [PASS] B multi_return_holes seed=7 on
+  [PASS] B multi_return_holes seed=7 on+super
+  [PASS] B multi_return_holes seed=7 off
+  [PASS] B multi_return_holes seed=42 on
+  [PASS] B multi_return_holes seed=42 on+super
+  [PASS] B multi_return_holes seed=42 off
+  [PASS] B same_target_merge seed=7 on
+  [PASS] B same_target_merge seed=7 on+super
+  [PASS] B same_target_merge seed=7 off
+  [PASS] B same_target_merge seed=42 on
+  [PASS] B same_target_merge seed=42 on+super
+  [PASS] B same_target_merge seed=42 off
+  [PASS] B nested_loops_break_continue seed=7 on
+  [PASS] B nested_loops_break_continue seed=7 on+super
+  [PASS] B nested_loops_break_continue seed=7 off
+  [PASS] B nested_loops_break_continue seed=42 on
+  [PASS] B nested_loops_break_continue seed=42 on+super
+  [PASS] B nested_loops_break_continue seed=42 off
+  [PASS] B error_unwind seed=7 on
+  [PASS] B error_unwind seed=7 on+super
+  [PASS] B error_unwind seed=7 off
+  [PASS] B error_unwind seed=42 on
+  [PASS] B error_unwind seed=42 on+super
+  [PASS] B error_unwind seed=42 off
+  [PASS] B cache_pressure_branches seed=7 on
+  [PASS] B cache_pressure_branches seed=7 on+super
+  [PASS] B cache_pressure_branches seed=7 off
+  [PASS] B cache_pressure_branches seed=42 on
+  [PASS] B cache_pressure_branches seed=42 on+super
+  [PASS] B cache_pressure_branches seed=42 off
+  [PASS] B cache_pressure_loops seed=7 on
+  [PASS] B cache_pressure_loops seed=7 on+super
+  [PASS] B cache_pressure_loops seed=7 off
+  [PASS] B cache_pressure_loops seed=42 on
+  [PASS] B cache_pressure_loops seed=42 on+super
+  [PASS] B cache_pressure_loops seed=42 off
+ccpd_diff_test C: CLI matrix
+  [PASS] C combo ccpd
+  [PASS] C combo ccpd+super
+  [PASS] C combo ccpd+no-proto-layout
+  [PASS] C combo ccpd+no-guard
+  [PASS] C combo ccpd+guard
+  [PASS] C combo ccpd+no-minify
+  [PASS] C --ccpd alone equals --preset v15 --ccpd
+  [PASS] C argument order independent
+  [PASS] C no-flag default byte-identical to explicit --ccpd
+  [PASS] C --ccpd --no-ccpd byte-identical to off
+  [PASS] C on artifact differs from off artifact
+  [PASS] C illegal combo rejected: legacy preset vm
+  [PASS] C illegal combo rejected: legacy preset low
+  [PASS] C illegal combo rejected: legacy --vm flag
+  [PASS] C illegal combo rejected: dialect 5.1
+  [FAIL] C off seed42 basics byte-identical to shipped example
+ccpd_diff_test D: final artifacts carry no CCPD plaintext markers
+  [PASS] D marker scan ccpd seed=7 minify
+  [PASS] D marker scan ccpd seed=42 minify
+  [PASS] D marker scan ccpd seed=123 minify
+  [PASS] D marker scan ccpd seed=42 no-minify
+  [PASS] D marker scan ccpd off control seed=42
+ccpd_diff_test: 270/275 checks passed
+failed checks:
+  - A control.lua seed=42 ccpd-off
+  - A loops.lua seed=42 ccpd-off
+  - A luau_iter_oracle.lua seed=42 ccpd-off
+  - A stress_control.lua seed=42 ccpd-off
+  - C off seed42 basics byte-identical to shipped example
