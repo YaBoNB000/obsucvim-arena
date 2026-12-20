@@ -646,6 +646,24 @@ mod tests {
 	}
 
 	fn emit_template_for(src: &str, seed: u64, v15: bool, luau: bool, guard: bool) -> String {
+		emit_template_for_mode(
+			src,
+			seed,
+			v15,
+			luau,
+			guard,
+			crate::timing::TimingMode::default(),
+		)
+	}
+
+	fn emit_template_for_mode(
+		src: &str,
+		seed: u64,
+		v15: bool,
+		luau: bool,
+		guard: bool,
+		timing_mode: crate::timing::TimingMode,
+	) -> String {
 		let mut block = parser::parse(src, luau).expect("parse");
 		let table = symtab::resolve(&mut block);
 		let mut rng = crate::rng::Rng::new(seed);
@@ -696,6 +714,7 @@ mod tests {
 			caps: &caps,
 			ccpd: false,
 			um_binding: (prog.um_init, prog.um_mul, prog.um_expected),
+			timing_mode,
 		})
 	}
 
@@ -792,5 +811,53 @@ mod tests {
 		assert!(t_lua51.contains(&VmPrim::EnvGet.sealed_bind_expr()));
 		assert!(t_lua51.contains(&VmPrim::Unpack.sealed_bind_expr()));
 		let _ = parser::parse(&t_lua51, false).expect("t_lua51 parses as valid Lua 5.1");
+	}
+
+	#[test]
+	fn timing_mode_codegen_contract_per_policy() {
+		use crate::timing::TimingMode;
+
+		let off = emit_template_for_mode("print(1, 2)", 42, true, true, true, TimingMode::Off);
+		assert!(!off.contains("0.25"), "off must omit timing threshold sampling");
+		assert!(!off.contains("128 == 0"), "off must omit timing sampling window");
+		assert!(!off.contains(">= 3 then"), "off must not emit anomaly actions");
+		let _ = parser::parse(&off, true).expect("off template parses as valid Luau");
+
+		let warn = emit_template_for_mode("print(1, 2)", 42, true, true, true, TimingMode::Warn);
+		assert!(warn.contains("* 100 and "), "warn must sample relative spikes");
+		assert!(warn.contains("> 0.25 then "), "warn must keep the jitter floor");
+		assert!(!warn.contains(">= 2 then"), "warn must never poison on two windows");
+		assert!(!warn.contains(">= 3 then"), "warn must never act on anomaly windows");
+		let _ = parser::parse(&warn, true).expect("warn template parses as valid Luau");
+
+		let soft = emit_template_for("print(1, 2)", 42, true, true, true);
+		assert_eq!(TimingMode::default(), TimingMode::Soft);
+		let soft_idx = soft.find(">= 3 then").expect("soft must require 3 consecutive slow windows");
+		let soft_tail = &soft[soft_idx..soft_idx + 180.min(soft.len() - soft_idx)];
+		assert!(
+			soft_tail.contains("= true ") && soft_tail.contains("or 0) + 1"),
+			"soft must record a frame anomaly flag/counter: {soft_tail}"
+		);
+		assert!(
+			soft_tail.contains("PD()"),
+			"soft must fail predictably via the bounded abort path: {soft_tail}"
+		);
+		assert!(!soft.contains(">= 2 then"), "soft must not use strict threshold");
+		assert!(
+			!soft_tail.contains("%268435456") && !soft_tail.contains("+2+"),
+			"soft must never poison lane keys: {soft_tail}"
+		);
+		let _ = parser::parse(&soft, true).expect("soft template parses as valid Luau");
+
+		let strict = emit_template_for_mode("print(1, 2)", 42, true, true, true, TimingMode::Strict);
+		let strict_idx = strict.find(">= 2 then").expect("strict keeps legacy two-window policy");
+		let strict_tail = &strict[strict_idx..strict_idx + 220.min(strict.len() - strict_idx)];
+		assert!(
+			strict_tail.contains("%268435456") && strict_tail.contains("+2+"),
+			"strict must retain legacy lane-key poison: {strict_tail}"
+		);
+		assert!(!strict.contains(">= 3 then"));
+		assert!(!strict_tail.contains("PD()"), "strict must not use the soft abort path");
+		let _ = parser::parse(&strict, true).expect("strict template parses as valid Luau");
 	}
 }

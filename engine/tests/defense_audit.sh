@@ -19,6 +19,7 @@
 #   D12 计时守卫 (㊳ 复通)  — 接线 (外层局部 + os.clock 赋值) + 触发路径
 #                             (抽出守卫用合成 tracer 时钟驱动 => 必投毒) +
 #                             干净时钟零误报 + 长运行用例误报抽查
+#                             (显式 --timing-mode strict: 默认 soft 不再投毒)
 #   D13 静态协议 debug 自检  — debug 构建 + 运行等价
 #   D14 保护代码隐藏普查    — 可见层死循环/蜜罐词/码表/拼串表零痕迹 (㊶)
 #   D15 环境绑定语义强化    — 朴素桩场景必须静默毒药 (㊸)
@@ -273,7 +274,7 @@ fi
 echo "== D12 计时守卫 (㊳/H4-2C2: 接线 + 触发路径 + 误报抽查) =="
 rm -f /tmp/vm_tsrc.lua
 OBSUCVIM_VM_TSRC=1 OBSUCVIM_KEY_MANIFEST="$W/d12_keys.txt" \
-	"$AUDIT_TOOL" --preset v15 --dialect luau --seed 777 "$SRC" "$W/d12b.lua" >/dev/null 2>&1
+	"$AUDIT_TOOL" --preset v15 --dialect luau --seed 777 --timing-mode strict "$SRC" "$W/d12b.lua" >/dev/null 2>&1
 # H4-2C2 后 RT 不再是可导出的 HQ 碎片；从构建期 TSRC 中抽取已经字段
 # 随机化的静态 RT 守卫。正式产物没有运行时 dump/fallback 接口。
 rt_static="/tmp/vm_tsrc.lua"

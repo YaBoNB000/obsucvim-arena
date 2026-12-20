@@ -2,6 +2,7 @@ mod ccpd_lua;
 use ccpd_lua::{CCPD_BDEC_LUA, CCPD_HELPERS_LUA};
 
 use crate::rng::Rng;
+use crate::timing::TimingMode;
 use crate::vmgen::caps::VmPrim;
 use crate::vmgen::handlers;
 use crate::vmgen::manifest_key;
@@ -287,6 +288,11 @@ pub struct TemplateConfig<'a> {
 	pub caps: &'a super::caps::CapabilityManifest,
 	pub ccpd: bool,
 	pub um_binding: (i64, i64, i64),
+	pub timing_mode: TimingMode,
+}
+
+fn timing_audit_on() -> bool {
+	crate::audit_gate::audit_enabled("OBSUCVIM_TIMING_AUDIT")
 }
 
 pub fn generate(cfg: TemplateConfig<'_>) -> String {
@@ -322,6 +328,7 @@ pub fn generate(cfg: TemplateConfig<'_>) -> String {
 		caps,
 		ccpd,
 		um_binding,
+		timing_mode,
 	} = cfg;
 	let ChaffConfig {
 		folds: chaff_folds,
@@ -1074,13 +1081,40 @@ __FVARM__        else
 	}
 	let params = params.join(", ");
 
+	let timing_audit_lua = if timing_audit_on() {
+		" if OBSUCVIM_TIMING_AUDIT then OBSUCVIM_TIMING_AUDIT[#OBSUCVIM_TIMING_AUDIT + 1] = _dt end"
+	} else {
+		""
+	};
+	let timing_state = match timing_mode {
+		TimingMode::Off => String::new(),
+		_ => String::from(
+			"local _tw = CLK and CLK() or 0\n    local _wcount = 0\n    local _minbase = nil\n    local _tslow = 0\n    ",
+		),
+	};
+	let timing_probe = match timing_mode {
+		TimingMode::Off => String::new(),
+		TimingMode::Warn => format!(
+			"if CLK and ti % 128 == 0 then local _tn = CLK() local _dt = _tn - _tw _tw = _tn _wcount = _wcount + 1 if _wcount <= 4 then if not _minbase or _dt < _minbase then _minbase = _dt end else if _minbase and _minbase > 0 and _dt > _minbase * 100 and _dt > 0.25 then _tslow = _tslow + 1{audit} else _tslow = 0 end end end\n      ",
+			audit = timing_audit_lua,
+		),
+		TimingMode::Soft => format!(
+			"if CLK and ti % 128 == 0 then local _tn = CLK() local _dt = _tn - _tw _tw = _tn _wcount = _wcount + 1 if _wcount <= 4 then if not _minbase or _dt < _minbase then _minbase = _dt end else if _minbase and _minbase > 0 and _dt > _minbase * 100 and _dt > 0.25 then _tslow = _tslow + 1 else _tslow = 0 end if _tslow >= 3 then E.tg = true E.tc = (E.tc or 0) + 1{audit} PD() end end end\n      ",
+			audit = timing_audit_lua,
+		),
+		TimingMode::Strict => String::from(
+			"if CLK and ti % 128 == 0 then local _tn = CLK() local _dt = _tn - _tw _tw = _tn _wcount = _wcount + 1 if _wcount <= 4 then if not _minbase or _dt < _minbase then _minbase = _dt end else if _minbase and _minbase > 0 and _dt > _minbase * 100 and _dt > 0.25 then _tslow = _tslow + 1 else _tslow = 0 end if _tslow >= 2 then E.pg=(E.pg+((E.vd%65521)*WM+WB+E.pn*RQ)%268435456)%268435456 E.pd=E.pn+2+(E.vd%7) _tslow=0 end end end\n      ",
+		),
+	};
 	let trampoline_src = if v15 {
 		const CHAIN_BUDGET: i64 = 16;
 		let budget_e = obf_num(CHAIN_BUDGET as u64, rng);
 		let frame_cleanup = "local ws={E.ww,E.w0,E.w1,E.w2,E.w3} for wl=1,5 do local wt=ws[wl] if wt then for wx=1,#wt do wt[wx]=nil end end end if E.bq then for qi=1,#E.bq do local bc=E.bch[E.bq[qi]] if bc then for wl=1,5 do local wt=bc[wl] if wt then for wx=1,#wt do wt[wx]=nil end bc[wl]=nil end end end end end E.bch={} E.bq={} E.ww,E.w0,E.w1,E.w2,E.w3=nil,nil,nil,nil,nil E.br=nil E.er=nil ";
 		Some(format!(
-			"local ti = 0\n    local _tw = CLK and CLK() or 0\n    local _wcount = 0\n    local _minbase = nil\n    local _tslow = 0\n    while true do\n      E.b = {}\n      if E.callx ~= nil then\n        local ck = (E.callx - E.vd) % 17\n        local cx = ck == 1 and XE1 or ck == 2 and XE2 or ck == 3 and XE3 or XE4\n        E.callx = nil\n        cx(E)\n      else\n        local cs = ti % 4\n        local cf = cs == 0 and XC1 or cs == 1 and XC2 or cs == 2 and XC3 or XC4\n        cf(E)\n        ti = ti + 1\n      end\n      E.pn = E.pn + 1\n      if E.pn == E.pd then E.md = (E.md + FLOOR((E.pg + 268435455) / 268435456) * (1 + E.pg % (E.mx - 1))) % E.mx end\n      if CLK and ti % 128 == 0 then local _tn = CLK() local _dt = _tn - _tw _tw = _tn _wcount = _wcount + 1 if _wcount <= 4 then if not _minbase or _dt < _minbase then _minbase = _dt end else if _minbase and _minbase > 0 and _dt > _minbase * 100 and _dt > 0.25 then _tslow = _tslow + 1 else _tslow = 0 end if _tslow >= 2 then E.pg=(E.pg+((E.vd%65521)*WM+WB+E.pn*RQ)%268435456)%268435456 E.pd=E.pn+2+(E.vd%7) _tslow=0 end end end\n      if E.done ~= nil then local _fo={out_slot} local _fn={total_slot} {cleanup}for _wi=0,3 do E[E.rb+_wi*E.cs]=nil end return U(_fo, 1, _fn) end\n    end",
+			"local ti = 0\n    {timing_state}while true do\n      E.b = {}\n      if E.callx ~= nil then\n        local ck = (E.callx - E.vd) % 17\n        local cx = ck == 1 and XE1 or ck == 2 and XE2 or ck == 3 and XE3 or XE4\n        E.callx = nil\n        cx(E)\n      else\n        local cs = ti % 4\n        local cf = cs == 0 and XC1 or cs == 1 and XC2 or cs == 2 and XC3 or XC4\n        cf(E)\n        ti = ti + 1\n      end\n      E.pn = E.pn + 1\n      if E.pn == E.pd then E.md = (E.md + FLOOR((E.pg + 268435455) / 268435456) * (1 + E.pg % (E.mx - 1))) % E.mx end\n      {timing_probe}if E.done ~= nil then local _fo={out_slot} local _fn={total_slot} {cleanup}for _wi=0,3 do E[E.rb+_wi*E.cs]=nil end return U(_fo, 1, _fn) end\n    end",
 			budget_e,
+			timing_state = timing_state,
+			timing_probe = timing_probe,
 			out_slot = frame_slot(2),
 			total_slot = frame_slot(3),
 			cleanup = frame_cleanup,
@@ -2483,6 +2517,15 @@ let chaff_lane = rng.int(1, 4) as usize;
 			// rename it to an unbound local and silence the reporters.
 			frag_reserved.insert("OBSUCVIM_CCPD_AUDIT".to_string());
 		}
+		if timing_mode == TimingMode::Soft {
+			// The soft policy funnels sustained anomalies through the outer
+			// bounded fail-closed abort local; keep the upvalue name stable so
+			// sanitize_frag cannot turn it into an unbound global call.
+			frag_reserved.insert("PD".to_string());
+		}
+		if timing_mode != TimingMode::Off && timing_audit_on() {
+			frag_reserved.insert("OBSUCVIM_TIMING_AUDIT".to_string());
+		}
 		let mut frag_map: std::collections::HashMap<String, String> =
 			std::collections::HashMap::new();
 		let mut frag_used: std::collections::HashSet<String> =
@@ -2948,17 +2991,16 @@ let chaff_lane = rng.int(1, 4) as usize;
     local pb = {um_init}
 -- NOTE (H4-3): ef1 与 native-loader probe 先完成折叠，再计算 HBD。
 -- 忠实环境 HBD=0；失真环境直接污染 BSS/RT 双钥匙，不再解密 HBOOT 源码。
--- NOTE (㊳ 计时守卫复通): the assignment above feeds the OUTER `local CLK`
--- (no shadowing local) — the RUN call outside this do-block hands it to the
--- RT fragment as its timing source. History: ㉙ introduced the watchdog,
--- ㊱ found the old shadowing declaration dangled a mangled reference past
--- `end` (the seed=1 "attempt to call a table value" capture path) and parked
--- the guard on an explicit nil binding; symtab block scoping is fixed since,
--- so the wiring is restored deliberately. Guard semantics (RT fragment):
+-- NOTE (㊳ 计时守卫复通 / Phase 7 分级策略): the assignment above feeds the OUTER
+-- `local CLK` (no shadowing local) — the RUN call outside this do-block hands
+-- it to the RT fragment as its timing source. Guard semantics (RT fragment):
 -- every 128 dispatch steps sample os.clock; first 4 samples set a MIN
--- baseline; two CONSECUTIVE windows slower than 100x baseline perturb a
--- frame-local numeric lane. Its per-function delay changes both later block
--- keys and the selected micro shard; no global flag or fixed poison literal.
+-- baseline. Policy is selected by `--timing-mode`:
+--   off    : no sampling decision emitted;
+--   warn   : counter only; audit-hooks builds may append to OBSUCVIM_TIMING_AUDIT;
+--   soft   : default; 3 consecutive slow windows record E.tg/E.tc and call the
+--            bounded abort (no E.pg/E.pd lane poison, no contextless nil-call);
+--   strict : legacy 2 consecutive 100x-baseline windows perturb E.pg/E.pd.
     local _fn = CHAR(102, 117, 110, 99, 116, 105, 111, 110)
     local _cs = CHAR(91, 67, 93)
     local _pg_ok, _pg_sr = false, nil

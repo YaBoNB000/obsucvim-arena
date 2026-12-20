@@ -11,6 +11,7 @@ mod parser;
 mod printer;
 mod rng;
 mod symtab;
+mod timing;
 mod vmgen;
 
 use std::process::ExitCode;
@@ -31,6 +32,7 @@ struct Options {
 	proto_layout: bool,
 	ccpd: bool,
 	minify: bool,
+	timing_mode: timing::TimingMode,
 }
 
 fn print_help() {
@@ -62,6 +64,11 @@ Options:
   --no-minify            emit unminified output
   --env-check            开启纯 Luau 环境语义校验（默认开启）
   --no-env-check         关闭纯 Luau 环境语义校验
+  --timing-mode <mode>   timing guard policy: off|warn|soft|strict
+                         (default: soft; off disables sampling decisions,
+                         warn only records via audit-hooks, soft requires
+                         consecutive slow windows and fails predictably,
+                         strict keeps the legacy two-window lane poison)
   -h, --help             show this help
   --version              show version
 
@@ -89,9 +96,11 @@ fn main() -> ExitCode {
 		proto_layout: true,
 		ccpd: true,
 		minify: true,
+		timing_mode: timing::TimingMode::default(),
 	};
 	let mut preset = String::from("v15");
 	let mut ccpd_explicit: Option<bool> = None;
+	let mut timing_explicit: Option<timing::TimingMode> = None;
 	let mut i = 0;
 	let mut positional: Vec<String> = Vec::new();
 	while i < args.len() {
@@ -185,6 +194,30 @@ fn main() -> ExitCode {
 			"--no-minify" => opts.minify = false,
 			"--env-check" => opts.env_check = true,
 			"--no-env-check" => opts.env_check = false,
+			"--timing-mode" => {
+				i += 1;
+				if i >= args.len() {
+					eprintln!(
+						"error: --timing-mode requires a value ({})",
+						timing::TimingMode::VALUES
+					);
+					return ExitCode::FAILURE;
+				}
+				match timing::TimingMode::parse(&args[i]) {
+					Some(mode) => {
+						opts.timing_mode = mode;
+						timing_explicit = Some(mode);
+					}
+					None => {
+						eprintln!(
+							"error: invalid value for --timing-mode '{}' (expected {})",
+							args[i],
+							timing::TimingMode::VALUES
+						);
+						return ExitCode::FAILURE;
+					}
+				}
+			}
 			"--bind-env" | "--bind-key" | "--key-host" | "--no-body" | "--no-strings"
 			| "--vm-seal-strings" | "--no-vm-seal-strings" | "--no-key-host"
 			| "--bind-executor" | "--no-bind-executor" | "--no-executor-guard" => {
@@ -243,6 +276,13 @@ fn main() -> ExitCode {
 	if opts.ccpd && !opts.luau {
 		eprintln!("error: --ccpd requires --dialect luau");
 		return ExitCode::FAILURE;
+	}
+	match timing::TimingMode::resolve(opts.guard, timing_explicit) {
+		Ok(mode) => opts.timing_mode = mode,
+		Err(msg) => {
+			eprintln!("error: {}", msg);
+			return ExitCode::FAILURE;
+		}
 	}
 
 	let luau = opts.luau;
@@ -349,6 +389,7 @@ fn main() -> ExitCode {
 			caps: &caps,
 			ccpd: opts.ccpd,
 			um_binding: (program.um_init, program.um_mul, program.um_expected),
+			timing_mode: opts.timing_mode,
 		});
 		if audit_gate::audit_enabled("OBSUCVIM_VM_TSRC") {
 			let path = audit_gate::audit_var("OBSUCVIM_VM_TSRC_PATH")
