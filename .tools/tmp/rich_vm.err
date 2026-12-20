@@ -1,1 +1,0 @@
-luau: [string ".tools/tmp/rich_vm.lua"]:2: attempt to perform arithmetic (sub) on nil and number

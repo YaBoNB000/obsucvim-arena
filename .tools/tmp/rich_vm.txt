@@ -1,6 +1,0 @@
-42	miss:nope
-true	11	true	42
-ab-abab-ababab-abababab-ababababab	world	5
-9	9	table	function	nil
-false	true
-x	1

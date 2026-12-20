@@ -79,10 +79,13 @@ else
 	ok
 fi
 
-# --- 3. default output identity vs committed examples ------------------------
+# --- 3. default output identity vs explicit v15 flags ------------------------
+# Committed examples are ignored build products now; regenerate the explicit
+# v15/luau/seed-42 reference in the temp dir and compare it to the default CLI.
 for name in basics multival; do
+	"$TOOL" --preset v15 --dialect luau --seed 42 "$ROOT/tests/cases/$name.lua" "$TMP/ref_$name.lua" 2>/dev/null
 	"$TOOL" --seed 42 "$ROOT/tests/cases/$name.lua" "$TMP/default_$name.lua" 2>/dev/null
-	if cmp -s "$TMP/default_$name.lua" "$ROOT/examples/$name.v15.luau.lua"; then
+	if [ -s "$TMP/ref_$name.lua" ] && cmp -s "$TMP/default_$name.lua" "$TMP/ref_$name.lua"; then
 		ok
 	else
 		bad "default byte identity: $name"

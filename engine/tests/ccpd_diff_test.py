@@ -363,19 +363,23 @@ def section_c():
                   proc.returncode != 0 and proc.stderr.strip() != "",
                   f"rc={proc.returncode} stderr={proc.stderr.strip()[:120]!r}")
 
-        # CCPD-off byte identity anchor against the shipped example
-        # (generated with --seed 42; see gen_examples.sh conventions).
+        # Byte identity anchor against a temp-generated default-preset artifact
+        # (examples/*.lua are ignored build products; generate on demand).
         basics_src = os.path.join(CASES_DIR, "basics.lua")
-        shipped = os.path.join(ROOT, "examples", "basics.v15.luau.lua")
+        ref = os.path.join(td, "basics_default_ref.lua")
+        ref_proc = subprocess.run(
+            [BIN, basics_src, ref, "--seed", "42"],
+            capture_output=True, text=True, timeout=120)
         out = os.path.join(td, "basics_off.lua")
         ok, err = gen(basics_src, out, 42, [])
         same = False
-        if ok and os.path.isfile(shipped):
+        if ref_proc.returncode == 0 and ok and os.path.isfile(ref):
             with open(out, "rb") as fh:
                 mine = fh.read()
-            with open(shipped, "rb") as fh:
+            with open(ref, "rb") as fh:
                 same = mine == fh.read()
-        check("C off seed42 basics byte-identical to shipped example", same, err)
+        check("C off seed42 basics byte-identical to temp default-preset reference",
+              same, err)
 
 
 def section_d():

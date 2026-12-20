@@ -1,5 +1,0 @@
-local G = getfenv(0)
-local E = setmetatable({marker="ENV"}, {__index=G})
-local chunk = loadstring("local e1 = getfenv(1) print('e1==E', e1.marker, 'e1==G', e1 == getfenv(0)) local function f() return getfenv(1) end print('f==E', f().marker) return e1.marker", "=t")
-setfenv(chunk, E)
-print("res", chunk())
