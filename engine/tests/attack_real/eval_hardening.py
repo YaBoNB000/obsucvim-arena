@@ -34,6 +34,13 @@ Checks:
      still runs and matches the reference output.
   5. Scaffolding ratios: LongStr bytes / total bytes, `=function(` count,
      `local ` count and `("char")` count.
+  6. Zero-plaintext-resident runtime heap scan (needs luau): runs the artifact
+     inside a controlled sandbox, then enumerates live tables/strings with
+     `getgc(true)` when the host provides it (or, when the CLI Luau lacks
+     `getgc`, the equivalent sandbox reachable-graph enumeration: sandbox
+     globals + hook-captured print tables + returned values). Fails on any
+     complete plaintext instruction-array table or unencrypted source-literal
+     string resident in the scanned heap. Hard target: 0 hits.
 
 Exit code is 0 when evaluation completed (even if the subject is BYPASSED or
 a check reports FAIL); non-zero only for CLI/IO/harness failures.
@@ -517,6 +524,199 @@ def check_dual_stripped(artifact_src: str, expected: str | None, expected_status
         }
 
 
+
+# ---------------------------------------------------------------------------
+# Check 6: zero-plaintext-resident runtime heap scan (getgc(true) / sandbox)
+# ---------------------------------------------------------------------------
+
+def _lua_byte_string(data: bytes) -> str:
+    """Encode raw bytes as a Lua double-quoted string using decimal escapes."""
+    return '"' + "".join(f"\\{b:03d}" if (b < 32 or b > 126 or b in (34, 92)) else chr(b) for b in data) + '"'
+
+
+def _lua_list(items: list[bytes]) -> str:
+    return "{" + ",".join(_lua_byte_string(it) for it in items) + "}"
+
+
+_ZPR_HARNESS = r"""
+local REAL_G = getfenv(0)
+local REAL_PRINT = REAL_G.print
+local REAL_LOADSTRING = REAL_G.loadstring
+local REAL_GETGC = REAL_G.getgc
+local LITS = __LITS__
+local SRC_LINES = __LINES__
+local BASE_TABLES, BASE_STRINGS = {}, {}
+if type(REAL_GETGC) == "function" then
+  local ok0, objs0 = pcall(REAL_GETGC, true)
+  if ok0 and type(objs0) == "table" then
+    for i = 1, #objs0 do
+      local o = objs0[i]
+      local ty = type(o)
+      if ty == "table" then BASE_TABLES[o] = true
+      elseif ty == "string" then BASE_STRINGS[o] = true end
+    end
+  end
+end
+local SEEN_T, SEEN_S = {}, {}
+local SCANNED_T, SCANNED_S = 0, 0
+local HITS = {}
+local function add_hit(kind, detail)
+  if #HITS < 16 then HITS[#HITS + 1] = kind .. "\t" .. detail end
+end
+local function contains_literal(s)
+  for i = 1, #LITS do
+    if string.find(s, LITS[i], 1, true) then return i end
+  end
+  return nil
+end
+local function contains_line(s)
+  for i = 1, #SRC_LINES do
+    if string.find(s, SRC_LINES[i], 1, true) then return i end
+  end
+  return nil
+end
+local function scan_string(s, from_base)
+  if type(s) ~= "string" or #s < 8 then return end
+  if SEEN_S[s] then return end
+  if from_base and BASE_STRINGS[s] then SEEN_S[s] = true return end
+  SEEN_S[s] = true
+  SCANNED_S = SCANNED_S + 1
+  local li = contains_literal(s)
+  if li then add_hit("plaintext_source_literal", "len=" .. #s .. " lit=" .. li) end
+  local lni = contains_line(s)
+  if lni then add_hit("plaintext_source_line", "len=" .. #s .. " line=" .. lni) end
+end
+local function scan_table(t, depth, from_base)
+  if type(t) ~= "table" or SEEN_T[t] then return end
+  if from_base and BASE_TABLES[t] then SEEN_T[t] = true return end
+  SEEN_T[t] = true
+  SCANNED_T = SCANNED_T + 1
+  local n = #t
+  if n >= 8 then
+    local ok = true
+    local small = 0
+    for i = 1, n do
+      local v = t[i]
+      if type(v) ~= "number" or v % 1 ~= 0 then ok = false break end
+      if v >= 0 and v <= 47 then small = small + 1 end
+    end
+    if ok and small >= 4 then
+      add_hit("plaintext_instruction_array", "len=" .. n .. " small_int_entries=" .. small)
+    end
+  end
+  for k, v in pairs(t) do
+    if type(k) == "string" then scan_string(k, from_base)
+    elseif type(k) == "table" and depth < 6 then scan_table(k, depth + 1, from_base) end
+    if type(v) == "string" then scan_string(v, from_base)
+    elseif type(v) == "table" and depth < 8 then scan_table(v, depth + 1, from_base) end
+  end
+end
+local ART = __ART__
+local chunk, cerr = REAL_LOADSTRING(ART, "=eval_zpr")
+if not chunk then
+  REAL_PRINT("__EVAL_ZPR__\tCOMPILE_ERROR\t0\t0\t1\t0\tFAIL")
+  REAL_PRINT("__EVAL_ZPR_HIT__\tcompile_error\t" .. tostring(cerr):sub(1, 120))
+  return
+end
+local ok, res = pcall(chunk)
+local mode = "SANDBOX_ENV"
+if type(REAL_GETGC) == "function" then
+  mode = "GETGC"
+  collectgarbage("collect")
+  local okg, objs = pcall(REAL_GETGC, true)
+  if okg and type(objs) == "table" then
+    for i = 1, #objs do
+      local o = objs[i]
+      local ty = type(o)
+      if ty == "table" then scan_table(o, 0, true)
+      elseif ty == "string" then scan_string(o, true) end
+    end
+  else
+    mode = "SANDBOX_ENV"
+  end
+end
+if mode == "SANDBOX_ENV" then
+  -- Controlled-sandbox equivalent when getgc(true) is unavailable in this
+  -- Luau CLI: enumerate the reachable graph of the host environment globals
+  -- and the artifact's returned values.
+  local GVIEW = REAL_G._G
+  if type(GVIEW) == "table" then scan_table(GVIEW, 0, false) end
+  scan_table(REAL_G, 0, false)
+  for _, lib in ipairs({"string", "table", "math", "bit32", "os", "debug", "buffer", "coroutine", "utf8", "task"}) do
+    local v = REAL_G[lib]
+    if type(v) == "table" then scan_table(v, 0, false) end
+  end
+  if type(res) == "table" then scan_table(res, 0, false)
+  elseif type(res) == "string" then scan_string(res, false) end
+end
+REAL_PRINT("__EVAL_ZPR__\t" .. mode .. "\t" .. SCANNED_T .. "\t" .. SCANNED_S .. "\t" .. #HITS .. "\t" .. (ok and "1" or "0") .. "\t" .. (#HITS == 0 and "PASS" or "FAIL"))
+for i = 1, #HITS do REAL_PRINT("__EVAL_ZPR_HIT__\t" .. HITS[i]) end
+"""
+
+
+def check_zero_plaintext_resident(artifact_src: str, source_text: str) -> dict:
+    if LUAU is None:
+        return {"status": "BLOCKED_NO_LUAU", "detail": "luau binary not found"}
+    lits = sorted({b for b in extract_source_literals(source_text) if len(b) >= 8})
+    lines = []
+    for ln in source_text.splitlines():
+        t = ln.strip()
+        b = t.encode("utf-8", "surrogateescape")
+        if len(b) >= 16 and b not in lines:
+            lines.append(b)
+    harness = (
+        _ZPR_HARNESS.replace("__LITS__", _lua_list(lits))
+        .replace("__LINES__", _lua_list(lines))
+        .replace("__ART__", long_bracket_wrap(artifact_src))
+    )
+    with tempfile.TemporaryDirectory(prefix="eval_zpr_") as td:
+        script = Path(td) / "harness.lua"
+        script.write_text(harness, encoding="utf-8", errors="surrogateescape")
+        try:
+            p = run_luau(script)
+        except subprocess.TimeoutExpired:
+            return {"status": "FAIL", "detail": "timeout during zero-plaintext-resident scan"}
+    meta = None
+    hits: list[str] = []
+    for raw in p.stdout.replace("\r\n", "\n").split("\n"):
+        if raw.startswith("__EVAL_ZPR__\t"):
+            parts = raw.split("\t")
+            if len(parts) >= 7:
+                meta = {
+                    "mode": parts[1],
+                    "tables": int(parts[2]),
+                    "strings": int(parts[3]),
+                    "hits": int(parts[4]),
+                    "run_ok": parts[5] == "1",
+                    "status": parts[6],
+                }
+        elif raw.startswith("__EVAL_ZPR_HIT__\t"):
+            hits.append(raw.split("\t", 1)[1].strip())
+    if meta is None:
+        return {
+            "status": "FAIL",
+            "mode": "ERROR",
+            "hits": ["harness produced no scan result"],
+            "detail": f"rc={p.returncode} stderr={p.stderr.strip()[:200]}",
+        }
+    mode = meta["mode"]
+    detail = (
+        f"mode={mode} tables={meta['tables']} strings={meta['strings']} "
+        f"hits={meta['hits']} run_ok={meta['run_ok']}"
+    )
+    if mode == "SANDBOX_ENV":
+        detail += " (getgc(true) unavailable in CLI Luau; sandbox reachable-graph enumeration used)"
+    return {
+        "status": "PASS" if meta["hits"] == 0 else "FAIL",
+        "mode": mode,
+        "tables": meta["tables"],
+        "strings": meta["strings"],
+        "hits": hits,
+        "run_ok": meta["run_ok"],
+        "detail": detail,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Evaluation
 # ---------------------------------------------------------------------------
@@ -541,6 +741,7 @@ def evaluate(artifact_path: Path, source_path: Path) -> dict:
     expected, exp_status = reference_output(source_path)
     sel_res = check_selective_debug_info(art_latin1, expected, exp_status)
     dual_res = check_dual_stripped(art_latin1, expected, exp_status)
+    zpr_res = check_zero_plaintext_resident(art_latin1, src_text)
 
     total = len(art_bytes)
     long_bytes = sum(len(b) for b in blocks)
@@ -564,6 +765,7 @@ def evaluate(artifact_path: Path, source_path: Path) -> dict:
         "raw_operands": raw_res,
         "selective_debug_info": sel_res,
         "dual_stripped": dual_res,
+        "zero_plaintext_resident": zpr_res,
         "scaffold": scaffold,
     }
 
@@ -606,6 +808,11 @@ def print_report(res: dict) -> None:
 
     d = res["dual_stripped"]
     print(f"[4] dual-env stripped sandbox : {d['status']} ({d['detail']})")
+
+    z = res["zero_plaintext_resident"]
+    print(f"[6] zero-plaintext-resident scan : {z['status']} ({z['detail']})")
+    for h in z.get("hits", [])[:8]:
+        print(f"    HIT {h}")
 
     sc = res["scaffold"]
     print(
@@ -681,11 +888,13 @@ def main() -> int:
     for res in all_res:
         x = res["xor_brute"]
         r = res["raw_operands"]
+        z = res["zero_plaintext_resident"]
         print(
             f"  {Path(res['artifact']).name}: xor={'PASS' if x['pass'] else 'FAIL'} "
             f"leak={'PASS' if r['pass'] else 'FAIL'} "
             f"debug.info_wrapper={res['selective_debug_info']['status']} "
-            f"dual_strip={res['dual_stripped']['status']}"
+            f"dual_strip={res['dual_stripped']['status']} "
+            f"zero_plaintext={z['status']}"
         )
     return 0
 

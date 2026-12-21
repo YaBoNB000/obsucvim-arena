@@ -949,10 +949,21 @@ pub(super) fn micro_factory_source(
 	// 非线性折叠 zf(p)（种子含 MZD），与载体构建侧 _mf 同式；编码时 shell 的
 	// MZD 恒为初值 0（MZD=(_mc-…) 在 micro_fill 末尾才赋值），工厂解码时为
 	// 终值——干净环境两端同为 0，载体/环境校验失配则解码整体漂移 fail-closed。
-	let step_body = format!(
-		"local d1=(BYTE(zB,_ip)-zf(_ip))%256 local d2=(BYTE(zB,_ip+1)-zf(_ip+1))%256 local d3=(BYTE(zB,_ip+2)-zf(_ip+2))%256 DK[1],DK[2],DK[3]=d1,d2,d3 local op,x,y=DK[z1],DK[z2],DK[z3] {dispatch}",
+	let fold_lua = |out: &str, tag: &str| -> String {
+		format!(
+			"local {t}_lo=_zs%256 local {t}_hi=(_zs-{t}_lo)*0.00390625 local {t}_a=_zs+{t}_lo*{t}_hi if {t}_a>=65521 then {t}_a={t}_a-65521 end local {t}_b={t}_a*257+({t}_a-({t}_a%256))*0.00390625 {out}=({t}_b%65521)%256 _zs=_zs+ZT if _zs>=65521 then _zs=_zs-65521 end ",
+			t = tag, out = out
+		)
+	};
+	let init_fold = fold_lua("_zk", "_z0");
+	let step_fold = format!(
+		"{}local d1=(BYTE(zB,_ip)-_zk)%256 {}local d2=(BYTE(zB,_ip+1)-_zk)%256 {}local d3=(BYTE(zB,_ip+2)-_zk)%256 DK[1],DK[2],DK[3]=d1,d2,d3 local op,x,y=DK[z1],DK[z2],DK[z3] {dispatch}",
+		fold_lua("_zk", "_z1"),
+		fold_lua("_zk", "_z2"),
+		fold_lua("_zk", "_z3"),
 		dispatch = dispatch
 	);
+	let step_body = step_fold;
 	let loop_src = match (variant / 4) % 3 {
 		0 => format!(
 			"local _ip=ip while _ip<=pe do {step} _ip=_ip+3 end",
@@ -966,12 +977,13 @@ pub(super) fn micro_factory_source(
 	};
 	let src = format!(
 		concat!(
-			"local function {fname}(E,a,b,c,d,o,R,N,zB,zM,zS,zC,z1,z2,z3{extra}) local V,C,S,X,G,vargs,vargc,ups,makefn,mget,resolve_call,HAS_LEN_META,FLOOR,ERR,TYP,GMT,RGET,RSET=E[1],E[2],E[3],E[4],E[5],E[6],E[7],E[8],E[9],E[10],E[11],E[13],E[15],E[16],E[17],E[18],E[19],E[20] local vd=E.vd vargc=(vargc-vd)%65536 local ",
-			"O={{a,b,c,d}} local T={{}} local DK={{}} local zf=function(p) local s=(zM+p*zS+MZD)%65521 s=(s+(s%256)*FLOOR(s/256))%65521 return (s*257+FLOOR(s/256))%65521%256 end local n=(BYTE(zB,o)-zf(o))%256 local ip=o+1 local pe=ip+n-1 {loop_src} DK[1],DK[2],DK[3]=nil,nil,nil for _ti=1,3 do T[_ti]=nil end for _oi=1,4 do ",
+			"local function {fname}(E,a,b,c,d,o,R,N,zB,ZI,ZT,zC,z1,z2,z3{extra}) local V,C,S,X,G,vargs,vargc,ups,makefn,mget,resolve_call,HAS_LEN_META,FLOOR,ERR,TYP,GMT,RGET,RSET=E[1],E[2],E[3],E[4],E[5],E[6],E[7],E[8],E[9],E[10],E[11],E[13],E[15],E[16],E[17],E[18],E[19],E[20] local vd=E.vd vargc=(vargc-vd)%65536 local ",
+			"O=E._o local T=E._t local DK=E._d O[1]=a O[2]=b O[3]=c O[4]=d local _zs=ZI local _zk {init_fold} local n=(BYTE(zB,o)-_zk)%256 local ip=o+1 local pe=ip+n-1 {loop_src} DK[1],DK[2],DK[3]=nil,nil,nil for _ti=1,3 do T[_ti]=nil end for _oi=1,4 do ",
 			"O[_oi]=nil end end "
 		),
 		fname = fname,
 		extra = extra,
+		init_fold = init_fold,
 		loop_src = loop_src,
 	);
 	(src, order)
@@ -1004,7 +1016,7 @@ pub(super) fn micro_shard_wrapper(
 		x.push_str(da);
 	}
 	format!(
-		"local {zc}={{{map_entries}}} local {w}=function(E,a,b,c,d,o,R,N) return {f}(E,a,b,c,d,o,R,N,{mb},{ms},{mt},{zc},{p1},{p2},{p3}{x}) end ",
+		"local {zc}={{{map_entries}}} local {w}=function(E,a,b,c,d,o,R,N) return {f}(E,a,b,c,d,o,R,N,{mb},({ms}+o*({mt})+MZD)%65521,{mt},{zc},{p1},{p2},{p3}{x}) end ",
 		zc = zc_name,
 		map_entries = map_entries,
 		w = wname,

@@ -9,10 +9,13 @@ end
 
 local function CCPDAV(s)
   s = (s + 238516665) % 268435456
-  s = CCPDMUL(s, 1540483477)
+  local s1 = s % 16384
+  local s2 = (s - s1) / 16384
+  s = (s1 * 1540483477 + ((s2 * 1540483477) % 16384) * 16384) % 268435456
   s = (s + FLOOR(s / 8192) * 40503) % 268435456
-  s = CCPDMUL(s, 2246822507)
-  return s
+  local t1 = s % 16384
+  local t2 = (s - t1) / 16384
+  return (t1 * 2246822507 + ((t2 * 2246822507) % 16384) * 16384) % 268435456
 end
 
 local function CCPDM(nonce, proto, block, lane, epoch)
@@ -130,15 +133,39 @@ pub(super) const CCPD_BDEC_LUA: &str = r#"local function bdec(E, bi)
     E.br = wm
     return
   end
-  if BC == 0 and E.ww then
-    local old = {E.ww, E.w0, E.w1, E.w2, E.w3}
-    for wl = 1, 5 do
-      local wt = old[wl]
-      if wt then
-        for wx = 1, #wt do wt[wx] = nil end
-      end
+  local u0, u1, u2, u3, u4, nc
+  if BC == 0 then
+    if E.ww then
+      u0, u1, u2, u3, u4 = E.ww, E.w0, E.w1, E.w2, E.w3
+      for wx = 1, #u0 do u0[wx] = nil end
+      for wx = 1, #u1 do u1[wx] = nil end
+      for wx = 1, #u2 do u2[wx] = nil end
+      for wx = 1, #u3 do u3[wx] = nil end
+      for wx = 1, #u4 do u4[wx] = nil end
+    else
+      u0, u1, u2, u3, u4 = {}, {}, {}, {}, {}
     end
-    E.ww, E.w0, E.w1, E.w2, E.w3 = nil, nil, nil, nil, nil
+  elseif #E.bq >= BC then
+    local oid = E.bq[1]
+    for qx = 1, #E.bq - 1 do
+      E.bq[qx] = E.bq[qx + 1]
+    end
+    E.bq[#E.bq] = nil
+    local oc = E.bch[oid]
+    E.bch[oid] = nil
+    if oc then
+      nc = oc
+      u0, u1, u2, u3, u4 = oc[1], oc[2], oc[3], oc[4], oc[5]
+      for wx = 1, #u0 do u0[wx] = nil end
+      for wx = 1, #u1 do u1[wx] = nil end
+      for wx = 1, #u2 do u2[wx] = nil end
+      for wx = 1, #u3 do u3[wx] = nil end
+      for wx = 1, #u4 do u4[wx] = nil end
+    else
+      u0, u1, u2, u3, u4 = {}, {}, {}, {}, {}
+    end
+  else
+    u0, u1, u2, u3, u4 = {}, {}, {}, {}, {}
   end
   local blk = pf.cd.blocks[bi]
   if blk.inc[edge] == nil then E[16](0, 0) end
@@ -150,29 +177,16 @@ pub(super) const CCPD_BDEC_LUA: &str = r#"local function bdec(E, bi)
   if limit > #bk then E[16](0, 0) end
   if vd2.pl < 5 * l then E[16](0, 0) end
   local pos = base
-  local function rbyte()
-    pos = pos + 1
-    if pos > limit then E[16](0, 0) end
-    return bk[pos]
-  end
-  local function rvar()
-    local b1 = rbyte()
-    if b1 < 128 then return b1 end
-    local b2 = rbyte()
-    if b2 < 128 then return (b1 - 128) + b2 * 128 end
-    local b3 = rbyte()
-    if b3 < 128 then return (b1 - 128) + (b2 - 128) * 128 + b3 * 16384 end
-    local b4 = rbyte()
-    return (b1 - 128) + (b2 - 128) * 128 + (b3 - 128) * 16384 + b4 * 2097152
-  end
   local pm = CCPDPM(vd2.pc)
   local proto = fi - 1
   local bidx = bi - 1
-  local u0, u1, u2, u3, u4 = {}, {}, {}, {}, {}
   local ep = (vd2.pe + MZD) % 268435456
+  local mb31 = (((((vd2.ms % 268435456) * 31 + proto) % 268435456) * 31 + bidx) % 268435456) * 31 % 268435456
   for i = 1, l do
-    local k = CCPDM(vd2.ms, proto, bidx, 0, ep)
-    u0[i] = (rbyte() - k % 256) % 256
+    pos = pos + 1
+    if pos > limit then E[16](0, 0) end
+    local k = CCPDAV(((mb31 * 961 + ep) % 268435456))
+    u0[i] = (bk[pos] - k % 256) % 256
     ep = (ep + vd2.mt) % 268435456
   end
   for j = 1, 4 do
@@ -180,9 +194,35 @@ pub(super) const CCPD_BDEC_LUA: &str = r#"local function bdec(E, bi)
     local pj = pm[j]
     if pj == 0 then col = u1 elseif pj == 1 then col = u2 elseif pj == 2 then col = u3 else col = u4 end
     ep = (vd2.pe + MZD) % 268435456
+    local basej = (mb31 + j) % 268435456
     for i = 1, l do
-      local v = rvar()
-      local k = CCPDM(vd2.ms, proto, bidx, j, ep)
+      pos = pos + 1
+      if pos > limit then E[16](0, 0) end
+      local b1 = bk[pos]
+      local v
+      if b1 < 128 then
+        v = b1
+      else
+        pos = pos + 1
+        if pos > limit then E[16](0, 0) end
+        local b2 = bk[pos]
+        if b2 < 128 then
+          v = (b1 - 128) + b2 * 128
+        else
+          pos = pos + 1
+          if pos > limit then E[16](0, 0) end
+          local b3 = bk[pos]
+          if b3 < 128 then
+            v = (b1 - 128) + (b2 - 128) * 128 + b3 * 16384
+          else
+            pos = pos + 1
+            if pos > limit then E[16](0, 0) end
+            local b4 = bk[pos]
+            v = (b1 - 128) + (b2 - 128) * 128 + (b3 - 128) * 16384 + b4 * 2097152
+          end
+        end
+      end
+      local k = CCPDAV(((basej * 961 + ep) % 268435456))
       col[i] = (v - k % 65536) % 65536
       ep = (ep + vd2.mt) % 268435456
     end
@@ -207,28 +247,15 @@ pub(super) const CCPD_BDEC_LUA: &str = r#"local function bdec(E, bi)
     u3[wx] = (u3[wx] + wm) % 65536
     u4[wx] = (u4[wx] + wm) % 65536
   end
-  local nc = {u0, u1, u2, u3, u4, blk.sp, blk.ep, wm}
   if BC > 0 then
+    if nc then
+      nc[1], nc[2], nc[3], nc[4], nc[5] = u0, u1, u2, u3, u4
+      nc[6], nc[7], nc[8] = blk.sp, blk.ep, wm
+    else
+      nc = {u0, u1, u2, u3, u4, blk.sp, blk.ep, wm}
+    end
     E.bch[ck] = nc
     E.bq[#E.bq + 1] = ck
-    if #E.bq > BC then
-      local oid = E.bq[1]
-      for qx = 1, #E.bq - 1 do
-        E.bq[qx] = E.bq[qx + 1]
-      end
-      E.bq[#E.bq] = nil
-      local oc = E.bch[oid]
-      E.bch[oid] = nil
-      if oc then
-        for wl = 1, 5 do
-          local wt = oc[wl]
-          if wt then
-            for wx = 1, #wt do wt[wx] = nil end
-            oc[wl] = nil
-          end
-        end
-      end
-    end
   end
   E.ww, E.w0, E.w1, E.w2, E.w3 = u0, u1, u2, u3, u4
   E.bp, E.be = blk.sp, blk.ep
